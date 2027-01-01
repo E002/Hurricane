@@ -1,0 +1,333 @@
+
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Manajemen Keuangan</title>
+<style>
+*{box-sizing:border-box}
+body{
+ margin:0;font-family:Arial,sans-serif;
+ background:#f1f5f9;color:#1e293b;
+}
+header{
+ background:#0f172a;color:white;
+ padding:24px;text-align:center;
+}
+header h1{margin:0;font-size:25px}
+header p{color:#cbd5e1}
+.container{max-width:1100px;margin:25px auto;padding:15px}
+.cards{
+ display:grid;grid-template-columns:repeat(3,1fr);
+ gap:15px;margin-bottom:25px;
+}
+.card{
+ padding:22px;border-radius:12px;
+ background:white;box-shadow:0 2px 8px #0001;
+}
+.card h3{font-size:14px;color:#64748b;margin:0 0 12px}
+.card h2{margin:0;font-size:22px}
+.green{color:#16a34a}
+.red{color:#dc2626}
+.blue{color:#2563eb}
+.panel{
+ background:white;padding:22px;
+ border-radius:12px;margin-bottom:20px;
+ box-shadow:0 2px 8px #0001;
+}
+.form-grid{
+ display:grid;grid-template-columns:repeat(2,1fr);
+ gap:12px;
+}
+input,select,textarea{
+ width:100%;padding:12px;
+ border:1px solid #cbd5e1;border-radius:7px;
+ font-size:14px;
+}
+textarea{grid-column:1/-1}
+button{
+ border:0;padding:12px 18px;border-radius:7px;
+ cursor:pointer;font-weight:bold;
+}
+.primary{background:#2563eb;color:white}
+.income{background:#16a34a;color:white}
+.expense{background:#dc2626;color:white}
+.export{background:#0f172a;color:white}
+.delete{background:#fee2e2;color:#b91c1c;padding:8px}
+.actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:15px}
+.table-wrap{overflow-x:auto}
+table{width:100%;border-collapse:collapse;min-width:650px}
+th,td{padding:13px;text-align:left;border-bottom:1px solid #e2e8f0}
+th{background:#f8fafc}
+.search{margin:10px 0 15px}
+.tag{padding:5px 9px;border-radius:5px;font-size:12px}
+.tag-in{background:#dcfce7;color:#15803d}
+.tag-out{background:#fee2e2;color:#b91c1c}
+.empty{text-align:center;color:#94a3b8;padding:25px}
+footer{text-align:center;color:#64748b;padding:25px}
+@media(max-width:650px){
+ .cards{grid-template-columns:1fr}
+ .form-grid{grid-template-columns:1fr}
+ .container{padding:10px}
+ .panel{padding:15px}
+}
+</style>
+</head>
+<body>
+
+<header>
+ <h1>💰 Manajemen Keuangan</h1>
+ <p>Catatan pemasukan dan pengeluaran dana</p>
+</header>
+
+<div class="container">
+
+ <div class="cards">
+  <div class="card">
+   <h3>Total Pemasukan</h3>
+   <h2 class="green" id="totalIncome">Rp0</h2>
+  </div>
+  <div class="card">
+   <h3>Total Pengeluaran</h3>
+   <h2 class="red" id="totalExpense">Rp0</h2>
+  </div>
+  <div class="card">
+   <h3>Sisa Saldo</h3>
+   <h2 class="blue" id="balance">Rp0</h2>
+  </div>
+ </div>
+
+ <div class="panel">
+  <h2>📝 Tambah Transaksi</h2>
+
+  <form id="transactionForm">
+   <div class="form-grid">
+    <select id="type" required>
+     <option value="income">Pemasukan</option>
+     <option value="expense">Pengeluaran</option>
+    </select>
+
+    <input type="date" id="date" required>
+
+    <input type="text" id="description"
+     placeholder="Nama transaksi / keperluan" required>
+
+    <input type="text" id="category"
+     placeholder="Kategori (contoh: Gaji, Makanan)" required>
+
+    <input type="number" id="amount"
+     placeholder="Nominal Rupiah" min="1" step="1" required>
+
+    <textarea id="note" rows="2"
+     placeholder="Keterangan tambahan (opsional)"></textarea>
+   </div>
+
+   <div class="actions">
+    <button type="submit" class="primary">
+     + Simpan Transaksi
+    </button>
+   </div>
+  </form>
+ </div>
+
+ <div class="panel">
+  <h2>📊 Riwayat Keuangan</h2>
+
+  <input class="search" id="search"
+   placeholder="Cari transaksi atau kategori...">
+
+  <div class="actions">
+   <button class="export" onclick="exportCSV()">
+    ↓ Download Laporan CSV
+   </button>
+  </div>
+
+  <div class="table-wrap">
+   <table>
+    <thead>
+     <tr>
+      <th>Tanggal</th>
+      <th>Jenis</th>
+      <th>Transaksi</th>
+      <th>Kategori</th>
+      <th>Nominal</th>
+      <th>Keterangan</th>
+      <th>Aksi</th>
+     </tr>
+    </thead>
+    <tbody id="transactionList"></tbody>
+   </table>
+  </div>
+ </div>
+
+</div>
+
+<footer>
+ Sistem Manajemen Keuangan &copy; 2027
+</footer>
+
+<script>
+let transactions = JSON.parse(
+ localStorage.getItem("financeData") || "[]"
+);
+
+const rupiah = n => new Intl.NumberFormat("id-ID",{
+ style:"currency",currency:"IDR",
+ maximumFractionDigits:0
+}).format(n);
+
+function saveData(){
+ localStorage.setItem(
+  "financeData",JSON.stringify(transactions)
+ );
+ render();
+}
+
+function render(){
+ const income = transactions
+  .filter(t=>t.type==="income")
+  .reduce((s,t)=>s+t.amount,0);
+
+ const expense = transactions
+  .filter(t=>t.type==="expense")
+  .reduce((s,t)=>s+t.amount,0);
+
+ document.getElementById("totalIncome").textContent=rupiah(income);
+ document.getElementById("totalExpense").textContent=rupiah(expense);
+ document.getElementById("balance").textContent=rupiah(income-expense);
+
+ const keyword=document.getElementById("search").value.toLowerCase();
+
+ const filtered=[...transactions]
+  .sort((a,b)=>b.date.localeCompare(a.date))
+  .filter(t=>
+   (t.description+" "+t.category+" "+t.note)
+   .toLowerCase().includes(keyword)
+  );
+
+ const list=document.getElementById("transactionList");
+ list.innerHTML="";
+
+ if(filtered.length===0){
+  list.innerHTML='<tr><td colspan="7" class="empty">Belum ada transaksi</td></tr>';
+  return;
+ }
+
+ filtered.forEach(t=>{
+  const tr=document.createElement("tr");
+
+  const values=[
+   t.date,
+   t.type==="income"?"Pemasukan":"Pengeluaran",
+   t.description,
+   t.category,
+   (t.type==="income"?"+":"-")+" "+rupiah(t.amount),
+   t.note||"-"
+  ];
+
+  values.forEach((value,i)=>{
+   const td=document.createElement("td");
+
+   if(i===1){
+    const span=document.createElement("span");
+    span.className="tag "+(t.type==="income"?"tag-in":"tag-out");
+    span.textContent=value;
+    td.appendChild(span);
+   }else{
+    td.textContent=value;
+   }
+
+   if(i===4){
+    td.style.color=t.type==="income"?"#16a34a":"#dc2626";
+    td.style.fontWeight="bold";
+   }
+
+   tr.appendChild(td);
+  });
+
+  const action=document.createElement("td");
+  const btn=document.createElement("button");
+  btn.textContent="Hapus";
+  btn.className="delete";
+  btn.onclick=()=>deleteTransaction(t.id);
+  action.appendChild(btn);
+  tr.appendChild(action);
+  list.appendChild(tr);
+ });
+}
+
+document.getElementById("date").value=
+ new Date().toLocaleDateString("en-CA");
+
+document.getElementById("transactionForm")
+.addEventListener("submit",function(e){
+ e.preventDefault();
+
+ const amount=Number(document.getElementById("amount").value);
+
+ if(!Number.isSafeInteger(amount)||amount<=0){
+  alert("Nominal harus berupa angka positif yang valid!");
+  return;
+ }
+
+ const transaction={
+  id:Date.now().toString()+"-"+Math.random().toString(36).slice(2),
+  type:document.getElementById("type").value,
+  date:document.getElementById("date").value,
+  description:document.getElementById("description").value.trim(),
+  category:document.getElementById("category").value.trim(),
+  amount,
+  note:document.getElementById("note").value.trim()
+ };
+
+ transactions.push(transaction);
+ saveData();
+ this.reset();
+ document.getElementById("date").value=
+  new Date().toLocaleDateString("en-CA");
+ alert("Transaksi berhasil disimpan!");
+});
+
+function deleteTransaction(id){
+ if(confirm("Yakin ingin menghapus transaksi ini?")){
+  transactions=transactions.filter(t=>t.id!==id);
+  saveData();
+ }
+}
+
+document.getElementById("search")
+.addEventListener("input",render);
+
+function exportCSV(){
+ if(transactions.length===0){
+  alert("Belum ada data untuk di-download!");
+  return;
+ }
+
+ const rows=[
+  ["Tanggal","Jenis","Transaksi","Kategori","Nominal","Keterangan"],
+  ...transactions.map(t=>[
+   t.date,
+   t.type==="income"?"Pemasukan":"Pengeluaran",
+   t.description,t.category,t.amount,t.note
+  ])
+ ];
+
+ const csv="\uFEFF"+rows.map(row=>
+  row.map(v=>'"'+String(v).replace(/"/g,'""')+'"').join(";")
+ ).join("\r\n");
+
+ const blob=new Blob([csv],{type:"text/csv;charset=utf-8;"});
+ const url=URL.createObjectURL(blob);
+ const a=document.createElement("a");
+ a.href=url;
+ a.download="laporan-keuangan.csv";
+ a.click();
+ URL.revokeObjectURL(url);
+}
+
+render();
+</script>
+</body>
+</html>
